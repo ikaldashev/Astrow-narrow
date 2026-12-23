@@ -1,0 +1,215 @@
+---
+import BaseLayout from '../components/layout/BaseLayout.astro';
+
+const layers = ['Policies and people', 'Perimeter', 'Network', 'Identity', 'Endpoint', 'Application', 'Data'];
+// controls and priority (1-5) follow the order of `layers`; sample values
+const types = [
+  { name: 'Small office', risk: 'Phishing and ransomware', priority: [3, 2, 2, 5, 4, 2, 5],
+    controls: ['Short phishing training', 'Router firewall, SPF, DKIM, DMARC', 'Separate guest Wi-Fi', 'MFA for everyone', 'Auto updates, antivirus, BitLocker', 'Remove unused apps', 'Offline backup, restore test'] },
+  { name: 'Healthcare', risk: 'Patient data theft and downtime', priority: [4, 3, 5, 4, 4, 3, 5],
+    controls: ['Privacy rules and drills', 'Email and web filtering', 'Isolate medical devices', 'Unique accounts, fast sign-in', 'EDR, locked shared PCs', 'Vendor access control', 'Encryption, access logging'] },
+  { name: 'Finance', risk: 'Account takeover and fraud', priority: [5, 4, 4, 5, 4, 4, 5],
+    controls: ['Two-person payment approval', 'Firewall, WAF, DDoS protection', 'Segmentation, 802.1X', 'Phishing-resistant MFA, PIM', 'EDR, application control', 'Code review, penetration tests', 'DLP, immutable backups'] },
+  { name: 'Online shop', risk: 'Web attacks and stolen customer data', priority: [3, 5, 3, 4, 3, 5, 5],
+    controls: ['Incident plan', 'CDN, WAF, bot protection', 'Database not exposed to internet', 'MFA on admin panels', 'Patched admin devices', 'Update plugins, scan code', 'Tokenised payments, backups'] },
+];
+// per layer, same order: threat, baseline, advanced, check, common mistake
+const details = [
+  ['Phishing, social engineering, unclear duties', 'Security policy, onboarding training, one contact for incidents', 'Phishing simulations, tabletop exercises', 'Report rate and time to report', 'Training once, then never again'],
+  ['Scanning, malicious email, denial of service', 'Deny inbound by default, SPF, DKIM, DMARC', 'WAF, IPS, DMARC at reject, geo rules', 'External port scan each month', 'Old port forwards nobody owns'],
+  ['Lateral movement, rogue devices', 'Separate VLANs for users, servers, guests', '802.1X, micro-segmentation, admin network', 'Try to reach a server from guest Wi-Fi', 'Any-to-any rules between VLANs'],
+  ['Stolen passwords, privilege abuse', 'MFA, block legacy authentication, separate admin accounts', 'FIDO2 keys, PIM, risk-based Conditional Access', 'Review admins and stale accounts monthly', 'MFA exceptions that stay forever'],
+  ['Malware, ransomware, lost devices', 'Patching, antivirus, disk encryption, LAPS', 'EDR, attack surface reduction rules, application control', 'Patch compliance and devices without EDR', 'Users with local admin rights'],
+  ['Exploited vulnerabilities, injection', 'Updates, remove unused software, least privilege', 'Code scanning, dependency checks, penetration tests', 'Inventory against critical CVEs', 'Default credentials left in place'],
+  ['Theft, encryption, accidental deletion', '3-2-1 backups, access by role', 'Immutable backups, classification, DLP', 'Restore test every quarter', 'Backups reachable with domain admin'],
+];
+const fields = ['Stops', 'Baseline', 'Advanced', 'How to check', 'Common mistake'];
+
+// per business type, same order as `types`: attack example, then 30, 60, 90 days
+const plans = [
+  ['A fake invoice email steals a mailbox password, then payment details are changed.', 'MFA for all accounts, check backups', 'Patching and disk encryption', 'Training and a one-page incident plan'],
+  ['A phished account leads to ransomware that stops patient scheduling.', 'MFA, offline backups, list medical devices', 'Isolate medical devices, deploy EDR', 'Downtime procedure drill, review vendor access'],
+  ['A stolen session is used to approve a fraudulent transfer.', 'Phishing-resistant MFA for admins and payments', 'Segmentation, PIM, central logging', 'Penetration test and incident exercise'],
+  ['A vulnerable plugin lets an attacker inject a card-skimming script.', 'Update the platform, MFA on admin, WAF', 'Scan dependencies, restrict database access', 'Monitor script changes, test restores'],
+];
+// name, open source, three widely used paid products (not a ranking)
+const solutions = [
+  ['Awareness', 'Gophish', 'KnowBe4, Proofpoint, Hoxhunt'],
+  ['Firewall', 'OPNsense, pfSense CE', 'Fortinet, Palo Alto Networks, Check Point'],
+  ['Email security', 'Rspamd', 'Proofpoint, Microsoft Defender for Office 365, Abnormal'],
+  ['Network access', 'PacketFence', 'Cisco ISE, HPE Aruba ClearPass, FortiNAC'],
+  ['Network detection', 'Suricata, Zeek', 'Darktrace, Vectra AI, ExtraHop'],
+  ['Identity', 'Keycloak, authentik, FreeIPA', 'Microsoft Entra ID, Okta, Ping Identity'],
+  ['Privileged access', 'Teleport Community, JumpServer', 'CyberArk, BeyondTrust, Delinea'],
+  ['Endpoint and EDR', 'Wazuh, osquery', 'CrowdStrike, Microsoft Defender for Endpoint, Palo Alto Cortex XDR'],
+  ['Vulnerability scanning', 'Greenbone (OpenVAS), Trivy', 'Tenable, Qualys, Rapid7'],
+  ['Web application', 'ModSecurity with OWASP CRS, ZAP', 'Cloudflare, Akamai, F5'],
+  ['Backup', 'Restic, BorgBackup, Proxmox Backup Server', 'Veeam, Rubrik, Cohesity'],
+  ['SIEM and monitoring', 'Wazuh, Security Onion', 'Splunk, Microsoft Sentinel, Google SecOps'],
+];
+const metrics = [
+  ['Accounts with MFA', '100%'], ['Critical patches applied', 'within 14 days'], ['Devices with EDR', 'over 98%'],
+  ['Successful restore tests', 'every quarter'], ['Phishing report rate', 'rising each quarter'], ['Permanent global admins', 'break-glass only'],
+];
+const colors = ['#f87171', '#fb923c', '#facc15', '#a3e635', '#34d399', '#38bdf8', '#a78bfa'];
+function pie(values: number[]) {
+  const total = values.reduce((a, b) => a + b, 0);
+  let at = 0;
+  return values.map((v, i) => `${colors[i]} ${(at / total) * 100}% ${((at += v) / total) * 100}%`).join(',');
+}
+const point = (n: number, r: number) => {
+  const a = (n / 7) * 2 * Math.PI - Math.PI / 2;
+  return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+};
+const ring = (r: number) => layers.map((_, n) => point(n, r)).join(' ');
+// summarised in our own words; see the source links on the page
+const approaches = [
+  ['Uniform protection', 'The same controls for every system. Simple, but treats all assets as equally valuable.', 'Antivirus and firewall on every device'],
+  ['Protected enclaves', 'Split the network so valuable systems get their own stronger boundary.', 'Separate server and finance VLANs'],
+  ['Information-centric', 'Find the critical data and build protection around it, wherever it moves.', 'Classification, encryption, DLP'],
+  ['Threat vector analysis', 'Map the likely attack paths and reinforce the weak points on them.', 'Harden email and removable media'],
+];
+const kinds = [
+  ['Prevent', 'MFA, firewall, patching'],
+  ['Detect', 'Logging, IDS, SIEM'],
+  ['Correct and respond', 'Isolate a device, reset accounts, restore'],
+];
+const incident = ['Preparation', 'Identification', 'Containment', 'Eradication', 'Recovery', 'Lessons learned'];
+---
+<BaseLayout title="Defense in Depth" description="Example layered security designs for different kinds of business.">
+  <section id="did" class="py-8 space-y-6">
+    <div>
+      <h1 class="text-3xl font-bold">Defense in Depth</h1>
+      <p class="mt-2 text-muted-foreground">Seven layers between an attacker and your data. Pick a business type. Designs and priorities are examples, not an assessment.</p>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {types.map((t, i) => (
+        <button type="button" data-type={i} aria-pressed={i === 0 ? 'true' : 'false'} class="rounded-lg border border-border/50 px-3 py-2 text-sm font-medium aria-pressed:bg-primary/20 aria-pressed:text-primary">{t.name}</button>
+      ))}
+    </div>
+    {types.map((t, i) => (
+      <div data-panel={i} hidden={i !== 0} class="space-y-8">
+        <p>Main risk: <strong>{t.risk}</strong></p>
+        <ol class="space-y-2">
+          {layers.map((l, n) => (
+            <li class="surface-card mx-auto p-3 text-center" style={`width:max(100% - ${n * 4}%, 76%)`}>
+              <strong class="block text-primary">{l}</strong>
+              <span class="text-sm">{t.controls[n]}</span>
+            </li>
+          ))}
+        </ol>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <figure class="surface-card p-4 text-center">
+            <figcaption class="mb-3 font-semibold">Share of effort</figcaption>
+            <div class="mx-auto h-44 w-44 rounded-full" style={`background:conic-gradient(${pie(t.priority)})`}></div>
+          </figure>
+          <figure class="surface-card p-4 text-center">
+            <figcaption class="mb-3 font-semibold">Priority profile</figcaption>
+            <svg viewBox="-70 -65 140 130" class="mx-auto h-44 w-full" role="img" aria-label="Radar chart of layer priority">
+              {[10, 20, 30, 40, 50].map((r) => <polygon points={ring(r)} fill="none" stroke="currentColor" stroke-opacity="0.2" />)}
+              <polygon points={t.priority.map((v, n) => point(n, v * 10)).join(' ')} fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" />
+              {layers.map((_, n) => <text x={point(n, 58).split(',')[0]} y={point(n, 58).split(',')[1]} font-size="8" text-anchor="middle" fill="currentColor">{n + 1}</text>)}
+            </svg>
+          </figure>
+        </div>
+        <ul class="grid grid-cols-2 gap-1 text-xs">
+          {layers.map((l, n) => (
+            <li class="flex items-center gap-2"><span class="h-3 w-3 shrink-0 rounded" style={`background:${colors[n]}`}></span>{n + 1}. {l}</li>
+          ))}
+        </ul>
+        <div class="surface-card p-4 text-sm">
+          <h2 class="mb-2 text-xl font-semibold">Example attack</h2>
+          <p>{plans[i][0]}</p>
+          <h2 class="mb-2 mt-4 text-xl font-semibold">First 90 days</h2>
+          <ul class="space-y-1">
+            <li><strong>Days 1 to 30:</strong> {plans[i][1]}</li>
+            <li><strong>Days 31 to 60:</strong> {plans[i][2]}</li>
+            <li><strong>Days 61 to 90:</strong> {plans[i][3]}</li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="mb-3 text-xl font-semibold">Where to focus (sample, 1 to 5)</h2>
+          {layers.map((l, n) => (
+            <div class="mb-2 grid grid-cols-[9rem_1fr_1rem] items-center gap-2 text-sm">
+              <span>{l}</span>
+              <span class="h-3 rounded bg-muted"><span class="block h-3 rounded bg-primary" style={`width:${t.priority[n] * 20}%`}></span></span>
+              <span>{t.priority[n]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+    <div class="space-y-2">
+      <h2 class="text-xl font-semibold">Layers in detail</h2>
+      {layers.map((l, n) => (
+        <details class="surface-card p-3 text-sm">
+          <summary class="cursor-pointer font-semibold">{l}</summary>
+          <dl class="mt-3 space-y-2">
+            {fields.map((f, k) => (
+              <div><dt class="text-primary font-medium">{f}</dt><dd>{details[n][k]}</dd></div>
+            ))}
+          </dl>
+        </details>
+      ))}
+    </div>
+    <div>
+      <h2 class="mb-3 text-xl font-semibold">Tools by area</h2>
+      <p class="mb-3 text-sm text-muted-foreground">Three common paid options each, in no particular order. Check licences and current editions before choosing.</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {solutions.map(([area, free, paid]) => (
+          <div class="surface-card p-3 text-sm">
+            <h3 class="font-semibold">{area}</h3>
+            <p class="mt-1"><span class="text-primary">Open source:</span> {free}</p>
+            <p><span class="text-primary">Paid:</span> {paid}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div class="surface-card p-4">
+      <h2 class="mb-3 text-xl font-semibold">What to measure</h2>
+      <table class="w-full text-sm">
+        <tbody>
+          {metrics.map(([m, goal]) => (
+            <tr class="border-b border-border/40"><td class="py-2">{m}</td><td class="py-2 text-right text-primary">{goal}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <div class="space-y-4">
+      <h2 class="text-xl font-semibold">The SANS view</h2>
+      <p class="text-sm">No single control is enough: prevention is the aim, but you also need to detect and respond when it fails. Protect confidentiality, integrity and availability, in the order your business needs.</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {approaches.map(([name, idea, example]) => (
+          <div class="surface-card p-3 text-sm">
+            <h3 class="font-semibold text-primary">{name}</h3>
+            <p class="mt-1">{idea}</p>
+            <p class="mt-1 text-muted-foreground">Example: {example}</p>
+          </div>
+        ))}
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+        {kinds.map(([name, example]) => (
+          <div class="surface-card p-3 text-center text-sm"><strong class="block">{name}</strong>{example}</div>
+        ))}
+      </div>
+      <h3 class="font-semibold">Incident handling, six steps</h3>
+      <ol class="flex flex-wrap gap-2 text-sm">
+        {incident.map((step, i) => <li class="surface-card px-3 py-2">{i + 1}. {step}</li>)}
+      </ol>
+      <p class="text-xs text-muted-foreground">
+        Sources: <a class="underline" href="https://www.giac.org/research-papers/defense-in-depth-multiple-layers-protection-fortifying-cyber-defenses" target="_blank" rel="noopener noreferrer">SANS white paper by Ted Demopoulos (2025)</a> and
+        <a class="underline" href="https://www.sans.org/reading-room/whitepapers/infosec/information-security-managing-risk-defense-in-depth-1224" target="_blank" rel="noopener noreferrer">SANS Reading Room: managing risk with defense in depth</a>. This page is not affiliated with SANS.
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const root = document.getElementById('did');
+  root?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-type]');
+    if (!btn) return;
+    root.querySelectorAll<HTMLElement>('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== btn.dataset.type));
+  });
+</script>

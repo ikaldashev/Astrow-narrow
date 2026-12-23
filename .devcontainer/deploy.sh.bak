@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SITE_DIR=/DOCKER/blogger-website/website/astro-narrow
+NAME=my-astro-website
+HOST=ikaldashev-blogg.ddnsfree.com
+
+# Only if a build fails with a lock error:
+# rm -rf "$SITE_DIR/.astro"
+
+# 1. Build (the old container keeps serving during this)
+docker run --rm \
+  -v "$SITE_DIR":/workspaces/website -w /workspaces/website \
+  -e ASTRO_SITE="https://$HOST" \
+  my-astro-website npm run build
+
+# 2. Swap in the production preview server
+docker rm -f "$NAME" 2>/dev/null || true
+docker run -d --restart unless-stopped --name "$NAME" \
+  -p 4321:4321 \
+  -v "$SITE_DIR":/workspaces/website -w /workspaces/website \
+  my-astro-website \
+  npx astro preview --host 0.0.0.0 --port 4321 --allowed-hosts "$HOST"
+
+# 3. Quick check
+sleep 3
+curl -s "https://$HOST/" | grep -c "@vite/client" || true   # expect 0
+curl -o /dev/null -s -w "ttfb:%{time_starttransfer}\n" "https://$HOST/"

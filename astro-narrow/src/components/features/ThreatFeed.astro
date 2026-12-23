@@ -1,0 +1,17 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<div class="border border-[var(--color-border)] bg-[var(--color-card)] rounded-xl p-4 font-mono text-xs shadow-lg space-y-4">
+  <div class="text-[var(--color-muted-foreground)]">
+    <span class="text-[var(--color-primary)]">guest@sec-ops:~$</span> tail -n 6 /var/log/cve-stream
+  </div>
+  <div data-cves="6" class="space-y-5 min-h-[300px]"><p>Loading…</p></div>
+  <div data-cves-status class="text-[var(--color-muted-foreground)]"></div>
+  <a href={`${base}cves/`} class="block text-center rounded-lg border border-[var(--color-border)] py-2 font-bold text-[var(--color-primary)] hover:bg-primary/10">View all critical CVEs</a>
+</div>
+
+<script>
+  import { loadCves } from '../../scripts/cves';
+  loadCves();
+  setInterval(loadCves, 60 * 1000);
+</script>

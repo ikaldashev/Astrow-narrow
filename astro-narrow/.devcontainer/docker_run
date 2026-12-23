@@ -1,0 +1,39 @@
+1. Kill the container
+Bash
+docker rm -f my-astro-website
+2. Remove the correct .astro folder from your website root
+Bash
+rm -rf /DOCKER/blogger-website/website/astro-narrow/.astro
+3. Spin the container back up
+Now that the phantom lock file is gone, you can launch it using your working npx command:
+
+Bash
+docker run -d \
+  -p 4321:4321 \
+  -v /DOCKER/blogger-website/website/astro-narrow:/workspaces/website \
+  -w /workspaces/website \
+  --name my-astro-website \
+  my-astro-website \
+  npx astro dev --host 0.0.0.0 --allowed-hosts ikaldashev-blogg.ddnsfree.com
+Check your logs now:
+
+Bash
+docker logs -f my-astro-website
+
+
+
+rsync -avzP \
+  --exclude='node_modules/' \
+  --exclude='.pnpm-store/' \
+  --exclude='.astro/' \
+  --exclude='dist/' \
+  /home/darkpassenger/HOME/website/ root@192.168.1.101:/DOCKER/blogger-website
+
+# 1. Build the updated image
+docker build -t my-astro-website .
+
+# 2. Stop and remove the old container
+docker rm -f astro-site
+
+# 3. Start the new container
+docker run -d -p 4321:4321 --name astro-site my-astro-website

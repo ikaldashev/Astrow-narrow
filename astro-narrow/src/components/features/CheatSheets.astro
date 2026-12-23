@@ -1,0 +1,59 @@
+---
+import { cheatsheets } from '../../config/cheatsheets';
+const sheets = Object.entries(cheatsheets).map(([name, raw]) => ({
+  name,
+  rows: raw.trim().split('\n').map((line) => {
+    if (line.startsWith('## ')) return { heading: line.slice(3), cmd: '', note: '' };
+    const i = line.lastIndexOf(' # ');
+    return { cmd: line.slice(0, i), note: line.slice(i + 3) };
+  }),
+}));
+---
+<div id="cheats" class="surface-card p-4 text-xs">
+  <h3 class="mb-3 text-base font-semibold">Cheat sheets</h3>
+  <div data-menu class="grid gap-2">
+    {sheets.map((s, i) => (
+      <button type="button" data-open={i} class="rounded-lg border border-border/50 bg-muted/60 px-3 py-2 text-left text-sm font-medium hover:text-primary">{s.name}</button>
+    ))}
+  </div>
+  {sheets.map((s, i) => (
+    <div data-sheet={i} hidden>
+      <button type="button" data-back class="mb-3 font-bold text-primary hover:underline">Back to topics</button>
+      <h4 class="mb-2 text-sm font-semibold">{s.name}</h4>
+      <ul class="space-y-3">
+        {s.rows.map((r) => r.heading ? (
+          <li class="pt-2 text-sm font-semibold">{r.heading}</li>
+        ) : (
+          <li>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-muted-foreground">{r.note}</span>
+              <button type="button" data-copy={r.cmd} class="text-primary hover:underline">Copy</button>
+            </div>
+            <code class="block break-all font-mono">{r.cmd}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>
+
+<script>
+  const root = document.getElementById('cheats');
+  root?.addEventListener('click', async (e) => {
+    const btn = (e.target as HTMLElement).closest('button');
+    if (!btn) return;
+    if (btn.dataset.copy) {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (btn.textContent = 'Copy'), 1500);
+      return;
+    }
+    root.querySelector<HTMLElement>('[data-menu]')!.hidden = !!btn.dataset.open;
+    root.querySelectorAll<HTMLElement>('[data-sheet]').forEach((s) => (s.hidden = s.dataset.sheet !== btn.dataset.open));
+    if (root.parentElement) root.parentElement.scrollTop = 0;
+  });
+</script>
